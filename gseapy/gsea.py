@@ -405,6 +405,7 @@ class GSEA(GSEAbase):
                 self.permutation_num,
                 self._threads,
                 self.seed,
+                bool(self.ascending),
             )
 
         if self._outdir is not None:
@@ -602,8 +603,10 @@ class Prerank(GSEAbase):
                 self.seed,
             )
         else:
+            extra = ()
             if isinstance(dat2, pd.DataFrame):
                 _prerank = prerank2d_rs
+                extra = (self.ascending,)  # every column is sorted in Rust
             else:
                 _prerank = prerank_rs
             gsum = _prerank(
@@ -616,6 +619,7 @@ class Prerank(GSEAbase):
                 self.permutation_num,
                 self._threads,
                 self.seed,
+                *extra,
             )
         self.to_df(
             gsea_summary=gsum.summaries,

@@ -78,6 +78,7 @@ fn prerank_rs(
 /// - nperm: number of permutation
 /// - threads: number of threads
 /// - seed: random seed
+/// - ascending: sort order of each ranking, None keeps the input order
 #[pyfunction]
 fn prerank2d_rs(
     py: Python<'_>,
@@ -90,6 +91,7 @@ fn prerank2d_rs(
     nperm: usize,
     threads: usize,
     seed: u64,
+    ascending: Option<bool>,
 ) -> PyResult<GSEAResult> {
     let pool = build_pool(threads)?;
     let mut gmt = BTreeMap::<&str, &[String]>::new();
@@ -97,7 +99,7 @@ fn prerank2d_rs(
         gmt.insert(k.as_str(), v.as_slice());
     }
     let mut gsea = GSEAResult::new(weight, max_size, min_size, nperm, seed);
-    py.detach(|| pool.install(|| gsea.prerank2(&genes, &metric, &gmt)));
+    py.detach(|| pool.install(|| gsea.prerank2(&genes, &metric, &gmt, ascending)));
     Ok(gsea)
 }
 
@@ -113,6 +115,7 @@ fn prerank2d_rs(
 /// - nperm: number of permutation
 /// - threads: number of threads
 /// - seed: random seed
+/// - ascending: sort order of the ranking metric
 #[pyfunction]
 fn gsea_rs(
     py: Python<'_>,
@@ -127,6 +130,7 @@ fn gsea_rs(
     nperm: usize,
     threads: usize,
     seed: u64,
+    ascending: bool,
 ) -> PyResult<GSEAResult> {
     let pool = build_pool(threads)?;
 
@@ -137,7 +141,9 @@ fn gsea_rs(
     }
 
     let mut gsea = GSEAResult::new(weight, max_size, min_size, nperm, seed);
-    py.detach(|| pool.install(|| gsea.gsea(&gene_name, &group, &gene_exp, &gmt, method)));
+    py.detach(|| {
+        pool.install(|| gsea.gsea(&gene_name, &group, &gene_exp, &gmt, method, ascending))
+    });
     Ok(gsea)
 }
 
@@ -153,9 +159,10 @@ fn gsea_rs(
 /// - nperm: number of permutation
 /// - threads: number of threads
 /// - seed: random seed
+/// - ascending: sort order of the ranking metric
 /// #[pyo3(signature)]
 #[pyfunction]
-#[pyo3(signature = (gene_name, gene_exp, gene_sets, weight = 1.0, min_size = 5, max_size = 500, nperm = None, ctype = CorrelType::Rank, threads = 4,seed = 0))]
+#[pyo3(signature = (gene_name, gene_exp, gene_sets, weight = 1.0, min_size = 5, max_size = 500, nperm = None, ctype = CorrelType::Rank, threads = 4,seed = 0, ascending = false))]
 fn ssgsea_rs(
     py: Python<'_>,
     gene_name: Vec<String>,
@@ -168,6 +175,7 @@ fn ssgsea_rs(
     ctype: CorrelType,
     threads: usize,
     seed: u64,
+    ascending: bool,
 ) -> PyResult<GSEAResult> {
     let pool = build_pool(threads)?;
 
@@ -180,9 +188,9 @@ fn ssgsea_rs(
     py.detach(|| {
         pool.install(|| {
             if _nperm > 0 {
-                gsea.ss_gsea_permuate(&gene_name, &gene_exp, &gmt, ctype);
+                gsea.ss_gsea_permuate(&gene_name, &gene_exp, &gmt, ctype, ascending);
             } else {
-                gsea.ss_gsea(&gene_name, &gene_exp, &gmt, ctype);
+                gsea.ss_gsea(&gene_name, &gene_exp, &gmt, ctype, ascending);
             }
         })
     });
